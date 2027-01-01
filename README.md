@@ -47,6 +47,23 @@ The server exposes one tool, `inspect_supplier_prices`. After connection, try th
 
 > Use inspect_supplier_prices on the public example in https://rowrivet.com/developers/manifest.json under local.example.arguments. Explain the hold and compare the price per piece. Do not use private files, write to any system or send email.
 
+## Gemini CLI
+
+Use Node.js 22.12 or newer. Review the repository and `gemini-extension.json` first. From the parent of a fresh checkout, install the **local folder** and check the connection:
+
+```sh
+git clone --depth 1 https://github.com/BillBear/rowrivet-mcp.git
+gemini extensions validate ./rowrivet-mcp
+gemini extensions install ./rowrivet-mcp
+gemini mcp list
+```
+
+Look for `rowrivet` and `Connected`. If you already added this server manually, keep one connection. This setup uses the current Git checkout. The original v1.1.0 MCPB is for bundle clients.
+
+For a first check, open [the public example](https://rowrivet.com/developers/?utm_source=geminicli&utm_medium=setup&utm_campaign=local_mcp#example) and copy its JSON arguments. Ask the agent to run `inspect_supplier_prices` on that JSON alone. Expect a hold for SKU 1211300000 and a **+3.93%** comparable change. Never share a supplier file with a model unless authorized. Your client or model may have its own charges.
+
+To remove the extension, run `gemini extensions uninstall rowrivet`.
+
 ## Scope
 
 - One supplier, one current list and an optional earlier list. Each list accepts 1–100 rows. Send structured text fields, preserving leading zeros. The caller selects columns and verifies the effective dates.
