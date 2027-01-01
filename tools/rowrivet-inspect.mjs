@@ -13,7 +13,7 @@ import {
   validDate,
 } from "../commerce/intake/update/input.js";
 
-export const serverInfo = { name: "rowrivet-local", version: "1.1.0" };
+export const serverInfo = { name: "rowrivet-local", version: "1.2.0" };
 export const protocolVersions = ["2025-11-25", "2025-06-18"];
 export const maxMessageBytes = 1024 * 1024;
 const required = ["sku", "price", "currency", "pack", "unit"];

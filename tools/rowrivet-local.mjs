@@ -1,5 +1,6 @@
 // Local stdin-only adapter. --check accepts one JSON document. --mcp accepts JSON-RPC lines.
-// It never opens a port or reads paths named by a caller.
+// File access is off unless the owner passed a single directory at startup.
+import { resolve } from "node:path";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import {
@@ -13,13 +14,32 @@ import {
 const config = process.argv[2] === "--config";
 const check = process.argv[2] === "--check";
 if (
-  process.argv.length !== 3 ||
+  (process.argv.length !== 3 && (check || process.argv.length !== 4)) ||
   (!config && !check && process.argv[2] !== "--mcp")
 ) {
   console.error(
-    "Use --config to print a local client entry, or --check or --mcp with UTF-8 JSON on stdin.",
+    "Use --config [folder], --mcp [folder], or --check with UTF-8 JSON on stdin.",
   );
   process.exit(2);
+}
+const dir = process.argv[3];
+let workspace;
+let available = [inspector];
+let folder;
+let SheetError;
+if (dir && dir !== "${user_config.folder}") {
+  try {
+    folder = config ? resolve(dir) : dir;
+    const files = await import("./rowrivet-files.mjs");
+    workspace = files.folderSession(folder);
+    SheetError = files.SheetError;
+    available.push(...files.fileTools);
+  } catch {
+    console.error(
+      "Choose a dedicated existing local directory for RowRivet. Use an absolute path in the MCP client.",
+    );
+    process.exit(2);
+  }
 }
 const problem =
   "Check the input schema, earlier date and 100-row limit. Use text values.";
@@ -68,20 +88,32 @@ function rpc(request) {
     });
   }
   if (phase !== "ready") return error(id, -32002, "Initialize first");
-  if (method === "tools/list") return result({ tools: [inspector] });
+  if (method === "tools/list") return result({ tools: available });
   if (method !== "tools/call") return error(id, -32601, "Method not found");
-  if (params?.name !== inspector.name || !object(params.arguments))
+  if (
+    !available.some((t) => t.name === params?.name) ||
+    !object(params.arguments)
+  )
     return invalid();
   try {
-    const report = inspectPrices(params.arguments);
+    const report =
+      params.name === inspector.name
+        ? inspectPrices(params.arguments)
+        : workspace.invoke(params.name, params.arguments);
     return result({
       content: [{ type: "text", text: JSON.stringify(report) }],
       structuredContent: report,
     });
-  } catch {
+  } catch (err) {
+    const text =
+      params.name === inspector.name
+        ? problem
+        : err instanceof SheetError
+          ? err.message
+          : "File check failed. Check the approved folder, file format, dates and permissions. No new report is available.";
     return result({
       isError: true,
-      content: [{ type: "text", text: problem }],
+      content: [{ type: "text", text }],
     });
   }
 }
@@ -117,6 +149,7 @@ async function submit() {
 if (config) {
   const command = process.execPath;
   const args = [fileURLToPath(import.meta.url), "--mcp"];
+  if (folder) args.push(folder);
   console.log(
     JSON.stringify(
       { mcpServers: { [serverInfo.name]: { command, args } } },

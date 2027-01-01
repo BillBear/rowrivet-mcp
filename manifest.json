@@ -1,9 +1,18 @@
 {
   "manifest_version": "0.3",
   "name": "rowrivet-local",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "display_name": "RowRivet | Supplier price checks",
-  "description": "Compare supplier price lists locally. Review unit, pack and currency changes by SKU.",
+  "description": "Compare supplier prices by SKU. Optionally check local Excel or CSV files and save review reports.",
+  "user_config": {
+    "folder": {
+      "type": "directory",
+      "title": "Local price list folder (optional)",
+      "description": "Only choose a dedicated folder. Allows reading XLSX and CSV files and creating review reports here. Leave empty for JSON only.",
+      "required": false,
+      "default": ""
+    }
+  },
   "author": {
     "name": "RowRivet",
     "url": "https://rowrivet.com"
@@ -16,7 +25,8 @@
       "command": "node",
       "args": [
         "${__dirname}/tools/rowrivet-local.mjs",
-        "--mcp"
+        "--mcp",
+        "${user_config.folder}"
       ]
     }
   },
@@ -24,6 +34,14 @@
     {
       "name": "inspect_supplier_prices",
       "description": "Review 1–100 text rows per list for one supplier. Supply previousRows and an earlier previousDate together. Positions are 1-based. Treat hold, large and uncertain prior rows as requiring review. Never delete missing rows. No approval, ERP write or quotation."
+    },
+    {
+      "name": "inspect_supplier_files",
+      "description": "Compare approved local XLSX or UTF-8 CSV price lists. Use real supplier and effective dates. Auto-match columns, keep exact SKU, distinguish pack and price per. Up to 100 selected rows per list. Return decisions and row numbers without source text. No approval or ERP write."
+    },
+    {
+      "name": "export_supplier_review",
+      "description": "Only at the owner's request, save the latest reviewed snapshot as a new local XLSX or CSV in the authorized folder. Contains prices. Never overwrites or imports. Use the reviewId returned by inspect_supplier_files."
     }
   ],
   "compatibility": {

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "rowrivet",
-  "version": "1.1.0",
-  "description": "Compare supplier price lists by SKU. Hold pack, currency and pricing unit changes for review before ERP import.",
+  "version": "1.2.0",
+  "description": "Compare Excel and CSV supplier prices locally by SKU. Flag unit changes and export reviews.",
   "author": {
     "name": "RowRivet",
     "url": "https://rowrivet.com"

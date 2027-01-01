@@ -1,6 +1,35 @@
 # RowRivet local supplier price review
 
-Use the same price checks as the [interactive review](https://app.rowrivet.com/account/?update=1) in a Node.js workflow or an MCP client. This free local tool has no network calls, account, model key or access to your ERP. It never approves or exports prices. Keep your original lists and review decisions before import.
+Use the same price checks as the [interactive review](https://app.rowrivet.com/account/?update=1) in a Node.js workflow or an MCP client. This free local tool has no network calls, account, model key or access to your ERP. It never approves changes or writes to an ERP. File mode can create a local review report. Keep your original lists and review decisions before import.
+
+## Compare Excel and CSV files with an agent
+
+Start with the two public CSVs included in the kit. In the extracted folder, run the command below with Node.js 22.12 or later. It prints a configuration without changing your client.
+
+```sh
+node tools/rowrivet-local.mjs --config ./examples
+```
+
+Review and merge the printed entry into your MCP client, then reconnect. For a bundle client that supports directory settings, choose a dedicated local folder and copy the two example CSVs there. Leaving the folder empty keeps file access off. If a client does not expose that setting, use the ZIP with the command above. Do not enable two copies of the server.
+
+**Try this request**
+
+> Compare Weidmüller UK’s feb.csv (2026-02-01) with aug.csv (2026-08-01) using inspect_supplier_files. Explain why the first price is on hold. Save an XLSX review using export_supplier_review. Do not approve or import anything.
+
+Expect one hold (+3.93% per piece) and one comparable update (+3.50%). The files are two-row extracts of published list prices, not customer net costs. The spreadsheet includes both prices, exact IDs, source positions, pack quantities, units and price quantities. The report is for review only.
+
+**Use your own lists**
+
+1. Pick a dedicated folder containing only files approved for this client. Pass that folder instead of `./examples` to `--config` and reconnect. A connected agent can request supported files in that folder and create reports there. Do not grant a home directory, entire drive or shared untrusted folder. No traversal, nested paths, file links, URLs or directory listing.
+2. Give the agent the two filenames, supplier and actual effective dates. For one list, omit the earlier file and date. Dates are supplied by the operator, never inferred from file timestamps. Give a constant such as GBP only if confirmed for the entire list. Resolve ambiguous columns or worksheets by number. The checker compares like-for-like tiers and holds repeated SKUs for review. It never chooses a quantity break for you.
+3. A report covers 1–100 rows per list. In a larger file, specify up to 100 exact SKUs to check across both versions. All occurrences count. The checker stops on overflow instead of truncating. An explicitly selected report covers those codes only. Each list needs at least one matching row. Review missing rows, holds, large changes and uncertain baselines. Never delete absent items automatically.
+4. Ask for an XLSX or CSV review. Only the latest successful file check is available in the same session. A new file check invalidates it, including a failed attempt. Exports use unique filenames. Retrying the same export returns the same file. XLSX stores literal text and preserves identifiers. CSV prefixes formula-like values and numeric SKU strings with an apostrophe for safety. Use XLSX for exact spreadsheet display. Keep reports private and remove them when no longer needed.
+
+**Tool contract for client authors**
+
+- `inspect_supplier_files` accepts `supplier`, `date`, `current`, optional `previous` with `previousDate`, and optional `skus`. Each source has a plain `file` name, optional 1-based `sheet`, `headerRow`, `columns` (e.g. `{"price":7}`) and `defaults` (e.g. `{"currency":"GBP"}`). Do not use a default over an existing column. SKU, price, currency, pack and unit are required. If no Per column is present, the unit itself must express the price basis. Inspect the returned sheet, column positions, counts, exclusions and file row numbers. CSV numbers count records, including header and blank records. No raw rows are echoed.
+- `export_supplier_review` requires the returned `reviewId` and `format` (`xlsx` or `csv`). It writes the snapshot to the same folder only when invoked. Ask for permission before writing. No ERP connection, prices sent to RowRivet, model call or telemetry. A host may retain tool messages.
+- Use plain XLSX up to 20 MiB (128 MiB expanded, 64 MiB per part) or UTF-8 CSV up to 8 MiB with commas, semicolons or tabs. Headers must be within the first 40 rows. One table per sheet. No macros, encrypted files or formulas in selected fields. Save identifiers as text, amounts as decimal numbers with a dot and field values as single-line text. Convert legacy XLS locally before use. Input limits and malformed files return an error, never a clean review.
 
 ## Try one public example
 
@@ -40,7 +69,7 @@ See `inspector.inputSchema` and `inspector.outputSchema` or [the machine-readabl
 | per | Optional pricing quantity separate from the pack. For a price per 100 pieces use unit PC with per 100 |
 | description, barcode, minimum, internal | Optional evidence columns. Include a consistent set of fields for all rows. Missing values in a supplied column can result in a hold |
 
-All cells are strings of up to 240 characters. Supply plain text without embedded newlines or tabs. No path, file upload, URL-fetch parameter or arbitrary tool is supported. Stdin accepts one UTF-8 JSON document in check mode, limited to 1 MiB. Invalid input returns exit code 1 with a generic diagnostic. Supply unique JSON object keys. The JavaScript function throws on invalid input. Do not log untrusted input or use generated SKU values.
+All cells are strings of up to 240 characters. Supply plain text without embedded newlines or tabs. This JSON tool accepts no paths, uploads or URLs. Stdin accepts one UTF-8 JSON document in check mode, limited to 1 MiB. Invalid input returns exit code 1 with a generic diagnostic. Supply unique JSON object keys. The JavaScript function throws on invalid input. Do not log untrusted input or use generated SKU values.
 
 A result includes counts and 1-based array positions `row` and `priorRow`, excluding any spreadsheet header. A missing position is null. Keep both source arrays on the caller’s side. A prior row without a reliable price or unique key is listed in `unpricedOrUncertainPriorRows`. Results do not echo the supplier name, codes, customer data or free-form descriptions. Percentages can still be commercially sensitive.
 
@@ -68,7 +97,7 @@ Get the current bundle and SHA-256 from [RowRivet](https://rowrivet.com/develope
 }
 ```
 
-The adapter supports [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) versions 2025-11-25 and 2025-06-18 with initialization, ping, tools/list and tools/call. It exposes one read-only tool, `inspect_supplier_prices`. Each line is one UTF-8 JSON-RPC message of at most 1 MiB. The same response appears in structuredContent and JSON text. Invalid tool input is an error, never an empty clean result. No resources, tokens, uploads, shell commands, billing or model calls are needed.
+The adapter supports [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) versions 2025-11-25 and 2025-06-18 with initialization, ping, tools/list and tools/call. By default it exposes one read-only tool, `inspect_supplier_prices`. Each line is one UTF-8 JSON-RPC message of at most 1 MiB. The same response appears in structuredContent and JSON text. Invalid tool input is an error, never an empty clean result. No resources, tokens, uploads, shell commands, billing or model calls are needed.
 
 The process is local. An agent host can send your inputs or outputs to an external model, tracing service or conversation history. Use public or redacted records until the host’s policies and permissions are approved. Keep unredacted data inside your own controlled environment. Use the CLI directly for sensitive trials.
 

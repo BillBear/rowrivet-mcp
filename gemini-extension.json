@@ -1,13 +1,20 @@
 {
   "name": "rowrivet",
-  "version": "1.1.0",
-  "description": "Review supplier price lists by SKU and catch pack, currency and pricing unit changes before ERP import.",
+  "version": "1.2.0",
+  "description": "Compare Excel and CSV supplier prices locally by SKU. Flag unit changes and export reviews.",
   "mcpServers": {
     "rowrivet": {
       "command": "node",
-      "args": ["${extensionPath}${/}tools${/}rowrivet-local.mjs", "--mcp"],
+      "args": [
+        "${extensionPath}${/}tools${/}rowrivet-local.mjs",
+        "--mcp"
+      ],
       "cwd": "${extensionPath}",
-      "includeTools": ["inspect_supplier_prices"]
+      "includeTools": [
+        "inspect_supplier_prices",
+        "inspect_supplier_files",
+        "export_supplier_review"
+      ]
     }
   }
 }
