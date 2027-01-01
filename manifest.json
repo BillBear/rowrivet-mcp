@@ -1,0 +1,34 @@
+{
+  "manifest_version": "0.3",
+  "name": "rowrivet-local",
+  "version": "1.1.0",
+  "display_name": "RowRivet | Supplier price checks",
+  "description": "Compare supplier price lists locally. Review unit, pack and currency changes by SKU.",
+  "author": {
+    "name": "RowRivet",
+    "url": "https://rowrivet.com"
+  },
+  "homepage": "https://rowrivet.com/developers/",
+  "server": {
+    "type": "node",
+    "entry_point": "tools/rowrivet-local.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/tools/rowrivet-local.mjs",
+        "--mcp"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "inspect_supplier_prices",
+      "description": "Review 1–100 text rows per list for one supplier. Supply previousRows and an earlier previousDate together. Positions are 1-based. Treat hold, large and uncertain prior rows as requiring review. Never delete missing rows. No approval, ERP write or quotation."
+    }
+  ],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=22.12.0"
+    }
+  }
+}

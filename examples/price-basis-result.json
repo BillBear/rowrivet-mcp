@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "readOnly": true,
+  "counts": {
+    "add": 0,
+    "update": 0,
+    "unchanged": 0,
+    "hold": 1,
+    "missing": 0,
+    "large": 0
+  },
+  "alertPercent": 20,
+  "unpricedOrUncertainPriorRows": [],
+  "items": [
+    {
+      "row": 1,
+      "priorRow": 1,
+      "action": "hold",
+      "reason": "Price unit changed",
+      "comparableChange": "+3.93%"
+    }
+  ]
+}

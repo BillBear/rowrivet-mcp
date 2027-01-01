@@ -1,0 +1,144 @@
+// Local stdin-only adapter. --check accepts one JSON document. --mcp accepts JSON-RPC lines.
+// It never opens a port or reads paths named by a caller.
+import { once } from "node:events";
+import { fileURLToPath } from "node:url";
+import {
+  inspectPrices,
+  inspector,
+  protocolVersions,
+  maxMessageBytes,
+  serverInfo,
+} from "./rowrivet-inspect.mjs";
+
+const config = process.argv[2] === "--config";
+const check = process.argv[2] === "--check";
+if (
+  process.argv.length !== 3 ||
+  (!config && !check && process.argv[2] !== "--mcp")
+) {
+  console.error(
+    "Use --config to print a local client entry, or --check or --mcp with UTF-8 JSON on stdin.",
+  );
+  process.exit(2);
+}
+const problem =
+  "Check the input schema, earlier date and 100-row limit. Use text values.";
+const object = (x) => x && typeof x === "object" && !Array.isArray(x);
+const error = (id, code, message) => ({
+  jsonrpc: "2.0",
+  id,
+  error: { code, message },
+});
+let phase = "new";
+function rpc(request) {
+  if (
+    !object(request) ||
+    request.jsonrpc !== "2.0" ||
+    typeof request.method !== "string"
+  )
+    return error(null, -32600, "Invalid request");
+  const { id, method, params } = request;
+  if (id === undefined) {
+    if (phase === "waiting" && method === "notifications/initialized")
+      phase = "ready";
+    return;
+  }
+  if (!(typeof id === "string" || Number.isSafeInteger(id)))
+    return error(null, -32600, "Invalid id");
+  const result = (value) => ({ jsonrpc: "2.0", id, result: value });
+  const invalid = () => error(id, -32602, "Invalid parameters");
+  if (params !== undefined && !object(params)) return invalid();
+  if (method === "ping") return result({});
+  if (method === "initialize") {
+    if (phase !== "new") return error(id, -32600, "Already initialized");
+    if (
+      typeof params?.protocolVersion !== "string" ||
+      !object(params.capabilities) ||
+      typeof params.clientInfo?.name !== "string" ||
+      typeof params.clientInfo?.version !== "string"
+    )
+      return invalid();
+    phase = "waiting";
+    return result({
+      protocolVersion: protocolVersions.includes(params.protocolVersion)
+        ? params.protocolVersion
+        : protocolVersions[0],
+      capabilities: { tools: {} },
+      serverInfo,
+    });
+  }
+  if (phase !== "ready") return error(id, -32002, "Initialize first");
+  if (method === "tools/list") return result({ tools: [inspector] });
+  if (method !== "tools/call") return error(id, -32601, "Method not found");
+  if (params?.name !== inspector.name || !object(params.arguments))
+    return invalid();
+  try {
+    const report = inspectPrices(params.arguments);
+    return result({
+      content: [{ type: "text", text: JSON.stringify(report) }],
+      structuredContent: report,
+    });
+  } catch {
+    return result({
+      isError: true,
+      content: [{ type: "text", text: problem }],
+    });
+  }
+}
+
+const capacity = maxMessageBytes;
+const body = Buffer.alloc(capacity);
+const decoder = new TextDecoder("utf-8", { fatal: true });
+let length = 0;
+function append(chunk) {
+  if (length <= capacity && length + chunk.length <= capacity)
+    chunk.copy(body, length);
+  length += chunk.length;
+}
+async function submit() {
+  if (!check && !length) return;
+  let output;
+  try {
+    if (length > capacity) throw new Error();
+    const input = JSON.parse(decoder.decode(body.subarray(0, length)));
+    output = check ? inspectPrices(input) : rpc(input);
+  } catch {
+    if (check) {
+      process.exitCode = 1;
+      output = { error: problem };
+    } else output = error(null, -32700, "Invalid JSON or message over 1 MiB");
+  }
+  body.fill(0, 0, Math.min(length, capacity));
+  length = 0;
+  if (output && !process.stdout.write(JSON.stringify(output) + "\n"))
+    await once(process.stdout, "drain");
+}
+// Print a snippet for the host's owner to review and merge. Never edit a host.
+if (config) {
+  const command = process.execPath;
+  const args = [fileURLToPath(import.meta.url), "--mcp"];
+  console.log(
+    JSON.stringify(
+      { mcpServers: { [serverInfo.name]: { command, args } } },
+      null,
+      2,
+    ),
+  );
+} else {
+  for await (const chunk of process.stdin) {
+    let start = 0;
+    if (!check) {
+      for (
+        let end = chunk.indexOf(10);
+        end !== -1;
+        end = chunk.indexOf(10, start)
+      ) {
+        append(chunk.subarray(start, end));
+        await submit();
+        start = end + 1;
+      }
+    }
+    append(chunk.subarray(start));
+  }
+  if (length || check) await submit();
+}

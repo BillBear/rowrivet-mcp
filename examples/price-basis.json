@@ -1,0 +1,25 @@
+{
+  "supplier": "Weidmüller UK",
+  "date": "2026-08-01",
+  "rows": [
+    {
+      "sku": "1211300000",
+      "price": "15.26",
+      "currency": "GBP",
+      "pack": "1",
+      "unit": "PC",
+      "per": "1"
+    }
+  ],
+  "previousDate": "2026-02-01",
+  "previousRows": [
+    {
+      "sku": "1211300000",
+      "price": "1468.27",
+      "currency": "GBP",
+      "pack": "1",
+      "unit": "PC",
+      "per": "100"
+    }
+  ]
+}

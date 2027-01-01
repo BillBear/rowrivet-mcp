@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.rowrivet/supplier-prices",
+  "title": "RowRivet Supplier Price Check",
+  "description": "Compare supplier prices by SKU and flag changes in packs, currency and pricing units locally.",
+  "version": "1.1.0",
+  "websiteUrl": "https://rowrivet.com/developers/?utm_source=mcpregistry&utm_medium=directory&utm_campaign=local_mcp",
+  "repository": {
+    "url": "https://github.com/BillBear/rowrivet-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/BillBear/rowrivet-mcp/releases/download/v1.1.0/rowrivet-local-1.1.0.mcpb",
+      "fileSha256": "c882472687cf8ec473cd5ac83521335836aff7ad206b9d4d513ba7b6ae073c4b",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
