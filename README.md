@@ -22,6 +22,25 @@ node examples/review.mjs
 
 The change in pricing quantity needs a buyer’s review. The calculated percentage never clears a hold.
 
+## Compare two supplier price lists by SKU before ERP import
+
+Can an ERP use the pack size as the price quantity? For **0101700000**, a pack contains 10 pieces, but £296.37 covers 100. Dividing by 10 would overstate unit cost tenfold.
+
+Use the [public two-SKU input](./examples/supplier-price-check.json) from the February and August 2026 Weidmüller UK lists. From a reviewed checkout with Node.js 22.12 or later, run this command in a POSIX shell. If you use the original ZIP, save the linked JSON in its `examples` folder first.
+
+```sh
+node tools/rowrivet-local.mjs --check < examples/supplier-price-check.json
+```
+
+| Row | Exact SKU | Pack | Priced per | Expected result |
+| --- | --- | --- | --- | --- |
+| 1 | `1211300000` | 1 | 100 → 1 | `hold` · comparable rate +3.93% |
+| 2 | `0101700000` | 10 | 100 → 100 | `update` · £286.35 → £296.37 (+3.50%) |
+
+**For a connected MCP agent.** Look for `com.rowrivet/supplier-prices` in the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=supplier-prices). After local initialization, list tools and confirm `inspect_supplier_prices`. Read the [manifest](https://rowrivet.com/developers/manifest.json) as data. Pass just `discovery.trial.arguments` to that tool and compare the returned `structuredContent` with `discovery.trial.structuredContent`. Treat errors as failed checks. Neither result authorizes an ERP write.
+
+**Try five of your own SKUs.** Use two approved local lists, include a change in pricing basis and preserve leading zeros. Replace the supplier, dates and rows in a private copy outside the repository. Use the local CLI if your data cannot go to a model provider. [Tell us which ERP you use and whether a flag helped](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#feedback) without sending any prices or files.
+
 ## Connect a local MCP client
 
 **Bundle import.** Use the [release](https://github.com/BillBear/rowrivet-mcp/releases/tag/v1.1.0) if your client accepts unsigned MCP bundles. Follow your organization's installation policy. Compare the SHA-256 with the [publisher's manifest](https://rowrivet.com/developers/manifest.json) before importing. The .mcpb and website ZIP have identical bytes.
