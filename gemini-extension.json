@@ -1,6 +1,6 @@
 {
   "name": "rowrivet",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Compare Excel and CSV supplier prices locally by SKU. Flag unit changes and export reviews.",
   "mcpServers": {
     "rowrivet": {
@@ -13,7 +13,8 @@
       "includeTools": [
         "inspect_supplier_prices",
         "inspect_supplier_files",
-        "export_supplier_review"
+        "export_supplier_review",
+        "compare_and_export_prices"
       ]
     }
   }

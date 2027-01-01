@@ -4,29 +4,29 @@ A supplier changes a part from **£1,468.27 per 100** to **£15.26 each**. A spr
 
 RowRivet compares price lists by exact SKU and flags changes in currency, pack size and pricing units before an ERP import. Run it locally from an MCP client, a Node.js script or the command line. Sources stay unchanged. A dedicated folder enables local review exports. The checker cannot write to your ERP.
 
-[Try the public example](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#agent) · [Codex](#codex) · [Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [MCP bundle](https://github.com/BillBear/rowrivet-mcp/releases/download/v1.2.0/rowrivet-local-1.2.0.mcpb) · [Input and output guide](./USAGE.md) · [中文指南](https://rowrivet.com/zh/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp)
+[Try the public example](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#agent) · [Codex](#codex) · [Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [MCP bundle](https://github.com/BillBear/rowrivet-mcp/releases/download/v1.3.0/rowrivet-local-1.3.0.mcpb) · [Input and output guide](./USAGE.md) · [中文指南](https://rowrivet.com/zh/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp)
 
 ## Try Excel or CSV with an agent
 
 Use a reviewed checkout or extract the ZIP. In that folder, run the command below with Node.js 22.12+ to print the client configuration for the included public CSVs.
 
 ```sh
-node tools/rowrivet-local.mjs --config ./examples
+node tools/rowrivet-local.mjs --config-reports ./examples
 ```
 
 Merge the printed entry into your MCP settings and reconnect. Then ask your agent:
 
-> Compare Weidmüller UK’s feb.csv dated 2026-02-01 with aug.csv dated 2026-08-01 using inspect_supplier_files. Explain why one item is on hold. Save an XLSX review with export_supplier_review. Do not import prices.
+> Compare feb.csv with the newer aug.csv and save an Excel report flagging price changes that need review before import.
 
-You should see one hold and one comparable update. [See the two source rows and outcomes](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#files). No JSON conversion or account required.
+Open the saved report. **1211300000** needs review because the price basis changed. **0101700000** has a routine increase of **3.50%**. [Check both source rows](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#files).
 
-**For real data**, choose a dedicated folder in your bundle settings or replace `./examples` with that folder. Provide only approved XLSX or UTF-8 CSV files. Name the two files and confirm the supplier and dates. The checker finds the columns and asks for ambiguous mappings or missing currency. In a larger list, choose up to 100 matching rows per file by exact SKU. [File limits and privacy](./USAGE.md#compare-excel-and-csv-files-with-an-agent).
+**Try five of your own items.** Replace `./examples` with a dedicated folder. Say which file is old, which is new and put “SKUs” before your exact codes. Confirm the currency if absent. The report covers up to 100 rows per list. Check the saved file and scope before acting on a model’s answer. [Tell us if a row was wrongly held, missed or correct](mailto:hello@rowrivet.com?subject=Five%20rows%20%7C%20GitHub). No files, prices or customer details needed.
 
-File access is off by default, including in the plugin shortcuts below. With it enabled, the client can request supported files and save private reports in that folder. Do not give it access to a whole home directory. Check your host’s data policy before using sensitive records.
+The focused setup exposes only `compare_and_export_prices`. It saves a review in the folder. File access is off in unconfigured clients. To inspect without exporting or to include dates, use the [separate tools](./USAGE.md#compare-excel-and-csv-files-with-an-agent). Check your agent’s data policy first.
 
 ## Run one real comparison
 
-Use Node.js 22.12 or later. Review the files in this repository or the [official ZIP](https://rowrivet.com/developers/rowrivet-local-1.2.0.zip) before running them. The checker itself needs no package installation, network, account or API key. In the downloaded project folder, run the example locally.
+Use Node.js 22.12 or later. Review the files in this repository or the [official ZIP](https://rowrivet.com/developers/rowrivet-local-1.3.0.zip) before running them. The checker itself needs no package installation, network, account or API key. In the downloaded project folder, run the example locally.
 
 ```sh
 node examples/review.mjs
@@ -61,10 +61,10 @@ node tools/rowrivet-local.mjs --check < examples/supplier-price-check.json
 
 ## Connect a local MCP client
 
-**Bundle import.** Use the [release](https://github.com/BillBear/rowrivet-mcp/releases/tag/v1.2.0) if your client accepts unsigned MCP bundles. Follow your organization's installation policy. Compare the SHA-256 with the [publisher's manifest](https://rowrivet.com/developers/manifest.json) before importing. The .mcpb and website ZIP have identical bytes.
+**Bundle import.** Use the [release](https://github.com/BillBear/rowrivet-mcp/releases/tag/v1.3.0) if your client accepts unsigned MCP bundles. Follow your organization's installation policy. Compare the SHA-256 with the [publisher's manifest](https://rowrivet.com/developers/manifest.json) before importing. The .mcpb and website ZIP have identical bytes.
 
 ```text
-d985a304a9bcccb522d3ed0146a3d6e7c616edd7a0fdcca1da21f5a414c8742f
+15796fea32b0da9caa2c9a80a9444592e6472f032c30de580fc14127bca62ca6
 ```
 
 **Manual setup.** From the folder you intend to keep, run `node tools/rowrivet-local.mjs --config`. It prints the local paths without editing your client. Review the result and merge it into your client's existing local stdio settings. A configuration looks like this.
@@ -144,7 +144,7 @@ gemini extensions install ./rowrivet-mcp
 gemini mcp list
 ```
 
-Look for `rowrivet` and `Connected`. If you already added this server manually, keep one connection. This setup uses the current Git checkout. The v1.2.0 MCPB is for bundle clients.
+Look for `rowrivet` and `Connected`. If you already added this server manually, keep one connection. This setup uses the current Git checkout. The v1.3.0 MCPB is for bundle clients.
 
 For a first check, open [the public example](https://rowrivet.com/developers/?utm_source=geminicli&utm_medium=setup&utm_campaign=local_mcp#example) and copy its JSON arguments. Ask the agent to run `inspect_supplier_prices` on that JSON alone. Expect a hold for SKU 1211300000 and a **+3.93%** comparable change. Never share a supplier file with a model unless authorized. Your client or model may have its own charges.
 

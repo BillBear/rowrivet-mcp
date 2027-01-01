@@ -328,6 +328,17 @@ const escape = (s) =>
     .replaceAll(">", "&gt;");
 const relationType =
   "http://schemas.openxmlformats.org/package/2006/relationships";
+// A1 columns use bijective base 26. The report includes source references after Z.
+export function columnName(index) {
+  ensure(Number.isInteger(index) && index > 0 && index <= 16384);
+  let result = "";
+  while (index > 0) {
+    index--;
+    result = String.fromCharCode(65 + (index % 26)) + result;
+    index = Math.floor(index / 26);
+  }
+  return result;
+}
 export function workbook(rows) {
   const zip = {};
   const add = (path, text) =>
@@ -380,10 +391,10 @@ export function workbook(rows) {
     "xl/worksheets/sheet1.xml",
     '<worksheet xmlns="' +
       standard +
-      '"><cols><col min="1" max="32" width="21" customWidth="1"/></cols><sheetData>' +
+      '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="32" width="21" customWidth="1"/></cols><sheetData>' +
       body +
       '</sheetData><autoFilter ref="A1:' +
-      String.fromCharCode(64 + rows[0].length) +
+      columnName(rows[0].length) +
       rows.length +
       '"/></worksheet>',
   );

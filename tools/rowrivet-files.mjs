@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { homedir } from "node:os";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import {
   fields,
   literal,
@@ -10,7 +10,7 @@ import {
   validDate,
   norm,
 } from "../commerce/intake/update/input.js";
-import { inspectPrices } from "./rowrivet-inspect.mjs";
+import { inspectPrices, compareFileRows } from "./rowrivet-inspect.mjs";
 import {
   ensure,
   SheetError,
@@ -75,7 +75,44 @@ const review = obj(
 const inspectName = "inspect_supplier_files",
   exportName = "export_supplier_review";
 const hints = { destructiveHint: false, openWorldHint: false };
+const quickName = "compare_and_export_prices";
 export const fileTools = [
+  {
+    name: quickName,
+    description:
+      "Compare two local price lists and export an Excel report in ONE call. Example: old_file='before.csv', new_file='after.csv'. Copy filenames exactly without the supplier name or dates. Omit optional fields unless given. No approval. No import. Limit 100 rows per list. Only report success if saved.",
+    inputSchema: obj(
+      {
+        old_file: {
+          ...str(),
+          description:
+            "Earlier .xlsx or .csv filename. Product numbers belong in skus.",
+        },
+        new_file: {
+          ...str(),
+          description:
+            "Later .xlsx or .csv filename. Product numbers belong in skus.",
+        },
+        currency: {
+          ...str(3),
+          description:
+            "Only when explicitly supplied by the user for both lists without currency columns. Never guess.",
+        },
+        skus: {
+          ...review.properties.skus,
+          description:
+            "Optional list of exact SKU strings ONLY if the user named codes. For all rows omit this argument. No wildcards.",
+        },
+        format: {
+          type: "string",
+          enum: ["xlsx", "csv"],
+          description: "Default xlsx.",
+        },
+      },
+      ["old_file", "new_file"],
+    ),
+    annotations: { ...hints, readOnlyHint: false, idempotentHint: false },
+  },
   {
     name: inspectName,
     description:
@@ -308,7 +345,7 @@ function load(bytes, src, filter) {
     );
     ensure(
       selected.length < 100,
-      "Over 100 rows. Select up to 100 exact SKUs. No partial report was created.",
+      "Over 100 rows. If the user named exact item numbers, retry using skus. Otherwise ask for up to 100 exact SKUs. No partial report was created.",
     );
     const record = { ...defaults };
     for (const [key, index] of Object.entries(map)) {
@@ -343,15 +380,16 @@ function load(bytes, src, filter) {
     },
   };
 }
-function evaluate(input, read) {
+function evaluate(input, read, quick = false) {
   const { supplier, date, previousDate, skus } = input;
-  ensure(
-    safeCode(supplier) &&
-      validDate(date) &&
-      !!input.previous === !!previousDate &&
-      (!previousDate || (validDate(previousDate) && previousDate < date)),
-    "Confirm supplier and effective dates. The prior date must be earlier.",
-  );
+  if (!quick)
+    ensure(
+      safeCode(supplier) &&
+        validDate(date) &&
+        !!input.previous === !!previousDate &&
+        (!previousDate || (validDate(previousDate) && previousDate < date)),
+      "Confirm supplier and effective dates. The prior date must be earlier.",
+    );
   ensure(!skus || skus.every((s) => safeCode(s)), "Use exact SKUs as text.");
   const selected = skus && new Set(skus);
   const current = load(read(input.current.file), input.current, selected);
@@ -367,12 +405,14 @@ function evaluate(input, read) {
       "A requested SKU was absent from both lists. Check the exact codes.",
     );
   }
-  const report = inspectPrices({
-    supplier,
-    date,
-    rows: current.selected,
-    ...(prior ? { previousDate, previousRows: prior.selected } : {}),
-  });
+  const report = quick
+    ? compareFileRows(current.selected, prior.selected)
+    : inspectPrices({
+        supplier,
+        date,
+        rows: current.selected,
+        ...(prior ? { previousDate, previousRows: prior.selected } : {}),
+      });
   const rows = [
     [
       "Action",
@@ -401,6 +441,7 @@ function evaluate(input, read) {
       "Prior sheet",
       "Scope",
       "Uncertain prior",
+      ...(quick ? ["New file", "Prior file"] : []),
     ],
   ];
   const source = (s, num) => (num ? s.refs[num - 1] : null);
@@ -421,13 +462,14 @@ function evaluate(input, read) {
       ...["price", "currency", "pack", "per", "unit", "minimum"].flatMap(
         (k) => [curr?.[k] ?? "", old?.[k] ?? ""],
       ),
-      supplier,
-      date,
+      supplier ?? "",
+      date ?? "",
       previousDate ?? "",
       current.meta.sheet,
       prior?.meta.sheet ?? "",
       skus ? "Selected SKUs" : "All rows",
       checkPrior.has(item.priorRow) ? "Review" : "",
+      ...(quick ? [input.current.file, input.previous.file] : []),
     ]);
     item.row = a;
     item.priorRow = b;
@@ -496,7 +538,11 @@ export function folderSession(dir) {
       "Supply a plain XLSX or CSV filename inside the approved folder.",
     );
     const file = path.join(root, name),
-      st = fs.lstatSync(file);
+      st = fs.lstatSync(file, { throwIfNoEntry: false });
+    ensure(
+      st,
+      "File not found. Use only the exact filenames provided, without supplier labels or dates. No report saved.",
+    );
     ensure(
       st.isFile() &&
         st.nlink === 1 &&
@@ -535,15 +581,131 @@ export function folderSession(dir) {
   }
   let latest;
   const exports = new Map();
+  // Repeat the same export only when both source files and the requested scope are unchanged.
+  let lastQuick;
+  function direct(args) {
+    const { old_file, new_file, format = "xlsx", skus, currency } = args;
+    ensure(
+      [old_file, new_file].every((v) => /\.(xlsx|csv)$/i.test(v)),
+      "Use the two .xlsx or .csv filenames. Put item numbers in skus.",
+    );
+    ensure(
+      !skus?.includes("*"),
+      "No wildcards. Omit the skus argument to compare all rows (100 per list). No report saved.",
+    );
+    ensure(
+      old_file.normalize().toLowerCase() !== new_file.normalize().toLowerCase(),
+      "Choose two different price lists.",
+    );
+    ensure(
+      !currency || /^[A-Z]{3}$/.test(currency),
+      "Confirm an uppercase three-letter currency.",
+    );
+    const fingerprint = createHash("sha256").update(
+      JSON.stringify([old_file, new_file, format, skus, currency]),
+    );
+    const source = (file) => ({
+      file,
+      ...(currency ? { defaults: { currency } } : {}),
+    });
+    const result = evaluate(
+      { current: source(new_file), previous: source(old_file), skus },
+      (name) => {
+        const bytes = read(name);
+        fingerprint.update(createHash("sha256").update(bytes).digest());
+        return bytes;
+      },
+      true,
+    );
+    const key = fingerprint.digest("hex");
+    if (lastQuick?.key === key) return saved(lastQuick);
+    const { counts, scope, items, unpricedOrUncertainPriorRows } =
+      result.summary;
+    const reasons = {};
+    for (const it of items)
+      if (it.action === "hold")
+        reasons[it.reason] = (reasons[it.reason] || 0) + 1;
+    const receipt = write(result, format, true);
+    // Attribute decisions only to input positions. Echo only short numeric codes supplied
+    // by the caller, never text read from the workbook.
+    const decisions =
+      skus && skus.length <= 10 && items.length <= 10
+        ? items.map((item, i) => {
+            const index = skus.indexOf(result.rows[i + 1][4]);
+            const ref = /^\d{1,32}$/.test(skus[index])
+              ? "SKU " + skus[index]
+              : "Requested item #" + (index + 1);
+            if (item.action === "hold")
+              return (
+                ref +
+                " — HOLD. Reason: " +
+                item.reason +
+                "." +
+                (item.comparableChange
+                  ? " Comparable unit change " +
+                    item.comparableChange +
+                    " (not the hold reason)."
+                  : "")
+              );
+            if (item.action === "update")
+              return (
+                ref +
+                " — routine update, NOT on hold. Change " +
+                item.change +
+                "."
+              );
+            return (
+              ref +
+              " — " +
+              item.action +
+              "." +
+              (item.change ? " Change " + item.change + "." : "")
+            );
+          })
+        : undefined;
+    receipt.result = {
+      saved: true,
+      ...receipt.result,
+      outcome:
+        counts.hold +
+        " on hold, " +
+        counts.large +
+        " flagged as large changes, " +
+        counts.update +
+        " routine updates. No automatic approval.",
+      ...(decisions ? { decisions } : {}),
+      counts,
+      reasons,
+      uncertainPrior: unpricedOrUncertainPriorRows.length,
+      status:
+        "Review saved. The workbook is authoritative. Do not infer further holds.",
+      ...(scope === "selected"
+        ? { notice: "Selected SKUs only. Not the full lists." }
+        : {}),
+    };
+    lastQuick = { key, ...receipt };
+    return receipt.result;
+  }
   function invoke(name, args) {
-    const checking = name === inspectName;
+    const checking = name === inspectName || name === quickName;
     if (checking) {
       latest = null;
       exports.clear();
     }
     const spec = fileTools.find((t) => t.name === name);
     ensure(spec);
+    if (
+      name === quickName &&
+      args &&
+      typeof args === "object" &&
+      !Array.isArray(args)
+    ) {
+      args = { ...args };
+      for (const k of ["currency", "skus", "format"])
+        if (args[k] === null) delete args[k];
+    }
     validate(args, spec.inputSchema);
+    if (name === quickName) return direct(args);
     if (checking) {
       latest = evaluate(args, read);
       return latest.summary;
@@ -554,33 +716,46 @@ export function folderSession(dir) {
     );
     verify();
     const format = args.format;
-    if (exports.has(format)) {
-      const prior = exports.get(format);
-      const existing = fs.lstatSync(path.join(root, prior.filename));
-      ensure(
-        existing.isFile() &&
-          existing.ino === prior.ino &&
-          existing.size === prior.size &&
-          existing.mtimeMs === prior.mtimeMs,
-        "Export was changed. Inspect the files again.",
-      );
-      return prior.result;
-    }
-    const filename = "RowRivet-review-" + args.reviewId + "." + format;
-    const bytes = format === "csv" ? csv(latest.rows) : workbook(latest.rows);
+    if (exports.has(format)) return saved(exports.get(format));
+    const receipt = write(latest, format);
+    exports.set(format, receipt);
+    return receipt.result;
+  }
+  function saved(prior) {
+    verify();
+    const existing = fs.lstatSync(path.join(root, prior.filename));
+    ensure(
+      existing.isFile() &&
+        existing.nlink === 1 &&
+        existing.ino === prior.ino &&
+        existing.size === prior.size &&
+        existing.mtimeMs === prior.mtimeMs,
+      "Export was changed. Inspect the files again.",
+    );
+    return prior.result;
+  }
+  function write(snapshot, format, quick = false) {
+    verify();
+    const filename =
+      (quick
+        ? "RowRivet-" + snapshot.summary.reviewId.split("-")[0]
+        : "RowRivet-review-" + snapshot.summary.reviewId) +
+      "." +
+      format;
+    const bytes =
+      format === "csv" ? csv(snapshot.rows) : workbook(snapshot.rows);
     fs.writeFileSync(path.join(root, filename), bytes, {
       flag: "wx",
       mode: 0o600,
     });
     const result = {
       filename,
-      rows: latest.rows.length - 1,
-      scope: latest.summary.scope,
+      rows: snapshot.rows.length - 1,
+      scope: snapshot.summary.scope,
       format,
     };
     const { ino, size, mtimeMs } = fs.lstatSync(path.join(root, filename));
-    exports.set(format, { result, filename, ino, size, mtimeMs });
-    return result;
+    return { result, filename, ino, size, mtimeMs };
   }
   return { invoke };
 }

@@ -11,14 +11,18 @@ import {
   serverInfo,
 } from "./rowrivet-inspect.mjs";
 
-const config = process.argv[2] === "--config";
+const reports =
+  process.argv[2] === "--reports" || process.argv[2] === "--config-reports";
+const config =
+  process.argv[2] === "--config" || process.argv[2] === "--config-reports";
 const check = process.argv[2] === "--check";
 if (
   (process.argv.length !== 3 && (check || process.argv.length !== 4)) ||
-  (!config && !check && process.argv[2] !== "--mcp")
+  (reports && !process.argv[3]) ||
+  (!config && !check && !reports && process.argv[2] !== "--mcp")
 ) {
   console.error(
-    "Use --config [folder], --mcp [folder], or --check with UTF-8 JSON on stdin.",
+    "Use --config-reports folder, --reports folder, --config [folder], --mcp [folder], or --check with UTF-8 JSON on stdin.",
   );
   process.exit(2);
 }
@@ -33,7 +37,8 @@ if (dir && dir !== "${user_config.folder}") {
     const files = await import("./rowrivet-files.mjs");
     workspace = files.folderSession(folder);
     SheetError = files.SheetError;
-    available.push(...files.fileTools);
+    if (reports) available = [files.fileTools[0]];
+    else available.push(...files.fileTools);
   } catch {
     console.error(
       "Choose a dedicated existing local directory for RowRivet. Use an absolute path in the MCP client.",
@@ -111,9 +116,14 @@ function rpc(request) {
         : err instanceof SheetError
           ? err.message
           : "File check failed. Check the approved folder, file format, dates and permissions. No new report is available.";
+    const failed =
+      params.name === "compare_and_export_prices"
+        ? "FAILED. No report saved. Nothing pending. Explain the following error to the user: " +
+          text
+        : text;
     return result({
       isError: true,
-      content: [{ type: "text", text }],
+      content: [{ type: "text", text: failed }],
     });
   }
 }
@@ -148,7 +158,10 @@ async function submit() {
 // Print a snippet for the host's owner to review and merge. Never edit a host.
 if (config) {
   const command = process.execPath;
-  const args = [fileURLToPath(import.meta.url), "--mcp"];
+  const args = [
+    fileURLToPath(import.meta.url),
+    reports ? "--reports" : "--mcp",
+  ];
   if (folder) args.push(folder);
   console.log(
     JSON.stringify(

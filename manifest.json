@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "rowrivet-local",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "display_name": "RowRivet | Supplier price checks",
   "description": "Compare supplier prices by SKU. Optionally check local Excel or CSV files and save review reports.",
   "user_config": {
@@ -34,6 +34,10 @@
     {
       "name": "inspect_supplier_prices",
       "description": "Review 1–100 text rows per list for one supplier. Supply previousRows and an earlier previousDate together. Positions are 1-based. Treat hold, large and uncertain prior rows as requiring review. Never delete missing rows. No approval, ERP write or quotation."
+    },
+    {
+      "name": "compare_and_export_prices",
+      "description": "Compare two local price lists and export an Excel report in ONE call. Example: old_file='before.csv', new_file='after.csv'. Copy filenames exactly without the supplier name or dates. Omit optional fields unless given. No approval. No import. Limit 100 rows per list. Only report success if saved."
     },
     {
       "name": "inspect_supplier_files",

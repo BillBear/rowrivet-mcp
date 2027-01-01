@@ -7,25 +7,32 @@ Use the same price checks as the [interactive review](https://app.rowrivet.com/a
 Start with the two public CSVs included in the kit. In the extracted folder, run the command below with Node.js 22.12 or later. It prints a configuration without changing your client.
 
 ```sh
-node tools/rowrivet-local.mjs --config ./examples
+node tools/rowrivet-local.mjs --config-reports ./examples
 ```
 
 Review and merge the printed entry into your MCP client, then reconnect. For a bundle client that supports directory settings, choose a dedicated local folder and copy the two example CSVs there. Leaving the folder empty keeps file access off. If a client does not expose that setting, use the ZIP with the command above. Do not enable two copies of the server.
 
 **Try this request**
 
-> Compare Weidmüller UK’s feb.csv (2026-02-01) with aug.csv (2026-08-01) using inspect_supplier_files. Explain why the first price is on hold. Save an XLSX review using export_supplier_review. Do not approve or import anything.
+> Compare feb.csv with the newer aug.csv and save an Excel report flagging price changes that need review before import.
 
 Expect one hold (+3.93% per piece) and one comparable update (+3.50%). The files are two-row extracts of published list prices, not customer net costs. The spreadsheet includes both prices, exact IDs, source positions, pack quantities, units and price quantities. The report is for review only.
 
 **Use your own lists**
 
-1. Pick a dedicated folder containing only files approved for this client. Pass that folder instead of `./examples` to `--config` and reconnect. A connected agent can request supported files in that folder and create reports there. Do not grant a home directory, entire drive or shared untrusted folder. No traversal, nested paths, file links, URLs or directory listing.
+1. Pick a dedicated folder containing only files approved for this client. Pass that folder instead of `./examples` to `--config-reports` and reconnect. A connected agent can request supported files in that folder and create reports there. Do not grant a home directory, entire drive or shared untrusted folder. No traversal, nested paths, file links, URLs or directory listing.
 2. Give the agent the two filenames, supplier and actual effective dates. For one list, omit the earlier file and date. Dates are supplied by the operator, never inferred from file timestamps. Give a constant such as GBP only if confirmed for the entire list. Resolve ambiguous columns or worksheets by number. The checker compares like-for-like tiers and holds repeated SKUs for review. It never chooses a quantity break for you.
 3. A report covers 1–100 rows per list. In a larger file, specify up to 100 exact SKUs to check across both versions. All occurrences count. The checker stops on overflow instead of truncating. An explicitly selected report covers those codes only. Each list needs at least one matching row. Review missing rows, holds, large changes and uncertain baselines. Never delete absent items automatically.
 4. Ask for an XLSX or CSV review. Only the latest successful file check is available in the same session. A new file check invalidates it, including a failed attempt. Exports use unique filenames. Retrying the same export returns the same file. XLSX stores literal text and preserves identifiers. CSV prefixes formula-like values and numeric SKU strings with an apostrophe for safety. Use XLSX for exact spreadsheet display. Keep reports private and remove them when no longer needed.
 
+**Choosing a mode**
+
+Use `--config-reports` with a dedicated folder to expose only the combined comparison and export tool. For inspection without a write, use `--config` with a folder or the MCPB folder option. Those setups also provide the original separate tools. Keep file access off if unneeded. Check the exact file, scope, held items and large changes before using any agent summary.
+
 **Tool contract for client authors**
+
+- Call `compare_and_export_prices` only when the owner requests a report. Pass `old_file` and `new_file`. The optional `format` is xlsx by default or csv. Supply `currency` only if explicitly confirmed and absent from both lists. Omit `skus` to check all rows within the limit. For a subset, pass the requested exact codes as strings. No wildcard or automatic truncation. This direct comparison records filenames and leaves supplier and dates blank. Use the separate tools below if those fields or column overrides are necessary.
+- Verify the saved filename and scope in the receipt. A short explicit shortlist can return decisions referencing caller-supplied numeric codes or their positions. Source rows stay local. An identical immediate retry reuses the report in the same session if its files are unchanged. A missing or changed export requires a fresh review. No automatic approval or ERP write.
 
 - `inspect_supplier_files` accepts `supplier`, `date`, `current`, optional `previous` with `previousDate`, and optional `skus`. Each source has a plain `file` name, optional 1-based `sheet`, `headerRow`, `columns` (e.g. `{"price":7}`) and `defaults` (e.g. `{"currency":"GBP"}`). Do not use a default over an existing column. SKU, price, currency, pack and unit are required. If no Per column is present, the unit itself must express the price basis. Inspect the returned sheet, column positions, counts, exclusions and file row numbers. CSV numbers count records, including header and blank records. No raw rows are echoed.
 - `export_supplier_review` requires the returned `reviewId` and `format` (`xlsx` or `csv`). It writes the snapshot to the same folder only when invoked. Ask for permission before writing. No ERP connection, prices sent to RowRivet, model call or telemetry. A host may retain tool messages.

@@ -219,6 +219,14 @@ function seed(list, date) {
   // prices. A later valid price must never be treated as a brand new product.
   return { prior, unresolved };
 }
+// File-to-file comparison only. No supplier identity, ledger, approval or inferred dates.
+export function compareLists(current, previous) {
+  const reference = readList(previous.text, previous);
+  return analyze({
+    list: readList(current.text, current), reference, priorColumns: reference.map,
+    ...seed(reference, ""), threshold: defaultThreshold,
+  });
+}
 export function prepare(input, profile = null) {
   const { supplier, date } = input;
   identify(supplier, date);

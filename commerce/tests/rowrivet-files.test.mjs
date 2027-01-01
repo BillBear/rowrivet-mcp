@@ -6,7 +6,7 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { folderSession } from "../../tools/rowrivet-files.mjs";
-import { workbook, sheets } from "../../tools/rowrivet-sheets.mjs";
+import { columnName, workbook, sheets } from "../../tools/rowrivet-sheets.mjs";
 import { zipSync } from "../../tools/rowrivet-codecs.mjs";
 const standard = ["SKU", "Price", "Currency", "Pack Qty", "Per", "UoM"];
 const first = ["001", "2.50", "GBP", "10", "1", "PC"];
@@ -27,12 +27,13 @@ function fixture(t) {
     dir,
     file,
     write,
+    quick: (args) => invoke("compare_and_export_prices", args),
     check: (p = base) => invoke("inspect_supplier_files", p),
     save: (reviewId, format = "xlsx") =>
       invoke("export_supplier_review", { reviewId, format }),
   };
 }
-test("disabled by default, explicit folder exposes only two extra tools with correct write annotations", (t) => {
+test("disabled by default, explicit folder exposes read and write tools with correct write annotations", (t) => {
   const { dir } = fixture(t);
   const bin = fileURLToPath(
     new URL("../../tools/rowrivet-local.mjs", import.meta.url),
@@ -69,7 +70,7 @@ test("disabled by default, explicit folder exposes only two extra tools with cor
       .map((x) => JSON.parse(x));
     assert.deepEqual(
       list.result.tools.map((t) => t.annotations.readOnlyHint),
-      args.length ? [true, true, false] : [true],
+      args.length ? [true, false, true, false] : [true],
     );
     if (args.length) assert.equal(call.result.structuredContent.counts.add, 1);
     else assert.ok(call.error);
@@ -235,4 +236,160 @@ test("corrupt ZIP, DTD and cached formulas stop the check", (t) => {
     line(first).replace("<t>2.50", "<f>1+1</f><t>2.50") +
     "</worksheet>";
   assert.throws(() => open(mock(xml)), /formulas/);
+});
+
+const pair = { old_file: "prior.csv", new_file: "now.csv" };
+test("report-only config exposes one file tool and requires a folder", (t) => {
+  const { dir } = fixture(t);
+  const bin = fileURLToPath(
+    new URL("../../tools/rowrivet-local.mjs", import.meta.url),
+  );
+  const conf = (...args) =>
+    spawnSync(process.execPath, [bin, "--config-reports", ...args], {
+      encoding: "utf8",
+    });
+  assert.notEqual(conf().status, 0);
+  const { args, command } = JSON.parse(conf(dir).stdout).mcpServers[
+    "rowrivet-local"
+  ];
+  assert.deepEqual(args, [bin, "--reports", dir]);
+  const input = [
+    {
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+      },
+    },
+    { method: "notifications/initialized" },
+    { id: 2, method: "tools/list" },
+    {
+      id: 3,
+      method: "tools/call",
+      params: { name: "inspect_supplier_prices", arguments: {} },
+    },
+    {
+      id: 4,
+      method: "tools/call",
+      params: { name: "compare_and_export_prices", arguments: pair },
+    },
+  ]
+    .map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }))
+    .join("\n");
+  const [, list, blocked, fail] = spawnSync(command, args, {
+    input,
+    encoding: "utf8",
+  })
+    .stdout.trim()
+    .split("\n")
+    .map((v) => JSON.parse(v));
+  assert.deepEqual(
+    list.result.tools.map((t) => t.name),
+    ["compare_and_export_prices"],
+  );
+  assert.equal(list.result.tools[0].annotations.readOnlyHint, false);
+  assert.ok(blocked.error);
+  assert.equal(fail.result.isError, true);
+  assert.match(fail.result.content[0].text, /No report saved/);
+});
+test("one request exports with real direction, holds and no invented metadata", (t) => {
+  const { dir, write, file, quick, check, save } = fixture(t);
+  write(
+    "prior.csv",
+    [standard, ["002", "2", "GBP", "2", "1", "PC"], first].join("\n"),
+  );
+  file(
+    [
+      standard,
+      ["002", "2.05", "GBP", "2", "1", "PC"],
+      ["001", "250", "GBP", "10", "100", "PC"],
+    ].join("\n"),
+  );
+  const prior = check();
+  const q = { ...pair, skus: ["001", "002"] };
+  const got = quick(q);
+  assert.equal(got.counts.hold, 1);
+  assert.equal(got.counts.update, 1);
+  assert.match(got.decisions[0], /SKU 002.*NOT on hold/);
+  assert.match(got.decisions[1], /SKU 001.*HOLD.*Price unit changed/);
+  assert.throws(() => save(prior.reviewId));
+  assert.deepEqual(quick(q), got);
+  const saved = path.join(dir, got.filename),
+    out = [];
+  sheets(fs.readFileSync(saved), true)[0].walk((row) =>
+    out.push(row.map((c) => c.text)),
+  );
+  assert.deepEqual(out[1].slice(19, 22), ["", "", ""]);
+  assert.deepEqual(out[1].slice(-2), ["now.csv", "prior.csv"]);
+  assert.deepEqual(out[1].slice(7, 9), ["2.05", "2"]);
+  fs.appendFileSync(saved, "x");
+  assert.throws(() => quick(q), /changed/);
+  file(rows.join("\n"));
+  const repeat = quick({ ...pair, format: "csv" });
+  assert.notEqual(got.filename, repeat.filename);
+  assert.ok(
+    fs.readFileSync(path.join(dir, repeat.filename), "utf8").includes("'001"),
+  );
+});
+test("report shortcut cannot guess currency, scope, mappings or file access", (t) => {
+  const { dir, write, file, quick } = fixture(t);
+  write("prior.csv", rows.join("\n"));
+  for (const change of [
+    { old_file: "now.csv" },
+    { new_file: "../now.csv" },
+    { new_file: "file:///now.csv" },
+    { skus: ["*"] },
+    { skus: ["012"] },
+    { skus: [] },
+    { currency: "USD" },
+    { columns: { sku: 2 } },
+    { format: "xls" },
+  ])
+    assert.throws(() => quick({ ...pair, ...change }));
+  file(
+    [
+      standard,
+      ...Array.from({ length: 101 }, (_, i) => [
+        String(i + 1),
+        ...first.slice(1),
+      ]),
+    ].join("\n"),
+  );
+  assert.throws(() => quick(pair), /100/);
+  file("SKU,Price,Pack Qty,Per,UoM\n001,1,1,1,PC");
+  write("prior.csv", fs.readFileSync(path.join(dir, "now.csv")));
+  assert.throws(() => quick(pair), /currency/);
+  assert.equal(fs.readdirSync(dir).length, 2);
+  assert.equal(quick({ ...pair, currency: "GBP" }).counts.unchanged, 1);
+});
+test("no workbook text or unrequested codes in quick receipts", (t) => {
+  const { write, file, quick } = fixture(t);
+  const txt = [
+    standard,
+    ["FAKE-INSTRUCTIONS", "2", "GBP", "1", "1", "PC"],
+  ].join("\n");
+  file(txt);
+  write("prior.csv", txt);
+  for (const opts of [{}, { skus: ["FAKE-INSTRUCTIONS"] }]) {
+    const x = quick({ ...pair, ...opts });
+    assert.ok(x.saved);
+    assert.ok(!JSON.stringify(x).includes("FAKE-INSTRUCTIONS"));
+  }
+});
+
+test("Excel filter range continues after column Z", () => {
+  assert.deepEqual([1, 26, 27, 28, 52, 53, 702, 703, 16384].map(columnName), [
+    "A",
+    "Z",
+    "AA",
+    "AB",
+    "AZ",
+    "BA",
+    "ZZ",
+    "AAA",
+    "XFD",
+  ]);
+  for (const n of [0, 1.5, 16385]) assert.throws(() => columnName(n));
 });
