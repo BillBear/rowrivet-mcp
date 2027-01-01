@@ -4,11 +4,11 @@ A supplier changes a part from **£1,468.27 per 100** to **£15.26 each**. A spr
 
 RowRivet compares price lists by exact SKU and flags changes in currency, pack size and pricing units before an ERP import. Run it locally from an MCP client, a Node.js script or the command line. The checker is read-only and never writes prices.
 
-[Try the example with your agent](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#agent) · [Download the MCP bundle](https://github.com/BillBear/rowrivet-mcp/releases/download/v1.1.0/rowrivet-local-1.1.0.mcpb) · [Input and output guide](./USAGE.md) · [中文指南](https://rowrivet.com/zh/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp)
+[Try the public example](https://rowrivet.com/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp#agent) · [Codex](#codex) · [Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [MCP bundle](https://github.com/BillBear/rowrivet-mcp/releases/download/v1.1.0/rowrivet-local-1.1.0.mcpb) · [Input and output guide](./USAGE.md) · [中文指南](https://rowrivet.com/zh/developers/?utm_source=github&utm_medium=repository&utm_campaign=local_mcp)
 
 ## Run one real comparison
 
-Use Node.js 22.12 or later. Review the files in this repository or the [official ZIP](https://rowrivet.com/developers/rowrivet-local-1.1.0.zip) before running them. No package installation, network, account or API key is required by the checker.
+Use Node.js 22.12 or later. Review the files in this repository or the [official ZIP](https://rowrivet.com/developers/rowrivet-local-1.1.0.zip) before running them. The checker itself needs no package installation, network, account or API key. In the downloaded project folder, run the example locally.
 
 ```sh
 node examples/review.mjs
@@ -49,35 +49,56 @@ The server exposes one tool, `inspect_supplier_prices`. After connection, try th
 
 ## Codex and Claude Code
 
-Use **one** installation method per client. These are local installation options from RowRivet’s own repository. Review the checkout, including the manifests, before trusting a plugin or running a command. Keep the directory in place. Client or model fees can apply separately.
+Use **one** installation method per client. The commands below add RowRivet’s own plugin catalog from GitHub. Review the [plugin catalog](.claude-plugin/marketplace.json), [tool configuration](mcp.json) and code first. Only install if your organization allows it. Have Git and Node.js 22.12+ ready. Client or model fees can apply separately.
+
+### Codex
+
+On a fresh setup, run this in a shell that supports `&&`. If you already added `rowrivet-tools`, run just the second command.
 
 ```sh
-git clone --depth 1 https://github.com/BillBear/rowrivet-mcp.git
+codex plugin marketplace add BillBear/rowrivet-mcp && codex plugin add rowrivet@rowrivet-tools
 ```
 
-**Codex.** From the parent directory of the checkout, add the local plugin catalog and install the checker. Restart the client, then look for `inspect_supplier_prices`.
+Start a new Codex session. Look for `inspect_supplier_prices` in the plugin's tools and [try the public example](#check-the-result).
+
+### Claude Code
+
+Run these commands in the project where you want the checker available. The marketplace is added at user scope. The plugin install is local to this project. Skip the first command if the catalog is already configured. Only trust a project after you have reviewed it.
 
 ```sh
-codex plugin marketplace add ./rowrivet-mcp
-codex plugin add rowrivet@rowrivet-tools
-codex mcp list
-```
-
-**Claude Code.** Run the following commands from the project where you want to use the tool. This example assumes the checkout is in `./rowrivet-mcp`. Approve the project and tool only if you trust them.
-
-```sh
-claude plugin marketplace add ./rowrivet-mcp
+claude plugin marketplace add BillBear/rowrivet-mcp
 claude plugin install rowrivet@rowrivet-tools --scope local
 claude mcp list
 ```
 
-If your organization only permits direct stdio setup, use `codex mcp add rowrivet -- node /absolute/path/to/rowrivet-mcp/tools/rowrivet-local.mjs --mcp` or `claude mcp add --scope local rowrivet -- node /absolute/path/to/rowrivet-mcp/tools/rowrivet-local.mjs --mcp` instead. Replace the path with the real location.
+If your client reports that the folder is untrusted, the connection has not been verified. Review the project and your organization's policies before continuing.
 
-Run the [public example](./examples/price-basis.json) first. Check for one hold and **+3.93%**, then [share your outcome](https://rowrivet.com/developers/?utm_source=github&utm_medium=setup&utm_campaign=local_mcp#feedback) if you wish. No supplier data is needed for feedback. To remove the local plugin, run `codex plugin remove rowrivet@rowrivet-tools` or `claude plugin uninstall rowrivet@rowrivet-tools --scope local`.
+### Check the result
+
+Paste this into a new session with the plugin enabled. It uses only the [published example](./examples/price-basis.json).
+
+> Call inspect_supplier_prices once with this JSON. Do not read files, send email or update anything. Explain why the buyer should hold the line and compare the price per piece.
+>
+> `{"supplier":"Weidmüller UK","date":"2026-08-01","rows":[{"sku":"1211300000","price":"15.26","currency":"GBP","pack":"1","unit":"PC","per":"1"}],"previousDate":"2026-02-01","previousRows":[{"sku":"1211300000","price":"1468.27","currency":"GBP","pack":"1","unit":"PC","per":"100"}]}`
+
+Expect **one hold**, **+3.93%** and **zero automatic updates**. If the tool was unavailable or the answer differed, [share your outcome](https://rowrivet.com/developers/?utm_source=github&utm_medium=setup&utm_campaign=local_mcp#feedback). No supplier data is needed.
+
+To remove the plugin, run `codex plugin remove rowrivet@rowrivet-tools` or `claude plugin uninstall rowrivet@rowrivet-tools --scope local`. To remove its catalog too, use `codex plugin marketplace remove rowrivet-tools` or `claude plugin marketplace remove rowrivet-tools`.
+
+### Local folder alternative
+
+For a reviewed checkout, clone `https://github.com/BillBear/rowrivet-mcp.git` and keep the folder in place. Use `./rowrivet-mcp` in place of `BillBear/rowrivet-mcp` in the marketplace command. For a direct stdio setup without a plugin, use `codex mcp add rowrivet -- node /absolute/path/to/rowrivet-mcp/tools/rowrivet-local.mjs --mcp` or `claude mcp add --scope local rowrivet -- node /absolute/path/to/rowrivet-mcp/tools/rowrivet-local.mjs --mcp` instead. Replace the path with the real location.
 
 ## Gemini CLI
 
-Use Node.js 22.12 or newer. Review the repository and `gemini-extension.json` first. From the parent of a fresh checkout, install the **local folder** and check the connection:
+Use Node.js 22.12 or newer. Review the repository and `gemini-extension.json` first. To install from the [Gemini CLI extension gallery](https://geminicli.com/extensions/?name=BillBearrowrivet-mcp), run the following.
+
+```sh
+gemini extensions install https://github.com/BillBear/rowrivet-mcp
+gemini mcp list
+```
+
+Alternatively, validate and install a **local folder**.
 
 ```sh
 git clone --depth 1 https://github.com/BillBear/rowrivet-mcp.git
