@@ -1,0 +1,28 @@
+{
+  "name": "rowrivet",
+  "version": "1.1.0",
+  "description": "Compare supplier price lists by SKU. Hold pack, currency and pricing unit changes for review before ERP import.",
+  "author": {
+    "name": "RowRivet",
+    "url": "https://rowrivet.com"
+  },
+  "homepage": "https://rowrivet.com/developers/",
+  "repository": "https://github.com/BillBear/rowrivet-mcp",
+  "keywords": [
+    "supplier-prices",
+    "price-lists",
+    "procurement",
+    "erp",
+    "mcp"
+  ],
+  "mcpServers": {
+    "rowrivet": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/tools/rowrivet-local.mjs",
+        "--mcp"
+      ]
+    }
+  }
+}

@@ -47,6 +47,34 @@ The server exposes one tool, `inspect_supplier_prices`. After connection, try th
 
 > Use inspect_supplier_prices on the public example in https://rowrivet.com/developers/manifest.json under local.example.arguments. Explain the hold and compare the price per piece. Do not use private files, write to any system or send email.
 
+## Codex and Claude Code
+
+Use **one** installation method per client. These are local installation options from RowRivet’s own repository. Review the checkout, including the manifests, before trusting a plugin or running a command. Keep the directory in place. Client or model fees can apply separately.
+
+```sh
+git clone --depth 1 https://github.com/BillBear/rowrivet-mcp.git
+```
+
+**Codex.** From the parent directory of the checkout, add the local plugin catalog and install the checker. Restart the client, then look for `inspect_supplier_prices`.
+
+```sh
+codex plugin marketplace add ./rowrivet-mcp
+codex plugin add rowrivet@rowrivet-tools
+codex mcp list
+```
+
+**Claude Code.** Run the following commands from the project where you want to use the tool. This example assumes the checkout is in `./rowrivet-mcp`. Approve the project and tool only if you trust them.
+
+```sh
+claude plugin marketplace add ./rowrivet-mcp
+claude plugin install rowrivet@rowrivet-tools --scope local
+claude mcp list
+```
+
+If your organization only permits direct stdio setup, use `codex mcp add rowrivet -- node /absolute/path/to/rowrivet-mcp/tools/rowrivet-local.mjs --mcp` or `claude mcp add --scope local rowrivet -- node /absolute/path/to/rowrivet-mcp/tools/rowrivet-local.mjs --mcp` instead. Replace the path with the real location.
+
+Run the [public example](./examples/price-basis.json) first. Check for one hold and **+3.93%**, then [share your outcome](https://rowrivet.com/developers/?utm_source=github&utm_medium=setup&utm_campaign=local_mcp#feedback) if you wish. No supplier data is needed for feedback. To remove the local plugin, run `codex plugin remove rowrivet@rowrivet-tools` or `claude plugin uninstall rowrivet@rowrivet-tools --scope local`.
+
 ## Gemini CLI
 
 Use Node.js 22.12 or newer. Review the repository and `gemini-extension.json` first. From the parent of a fresh checkout, install the **local folder** and check the connection:

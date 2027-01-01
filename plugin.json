@@ -1,0 +1,39 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "rowrivet",
+  "version": "1.1.0",
+  "description": "Compare supplier price lists by SKU. Hold pack, currency and pricing unit changes for review before ERP import.",
+  "author": {
+    "name": "RowRivet",
+    "url": "https://rowrivet.com"
+  },
+  "homepage": "https://rowrivet.com/developers/",
+  "repository": "https://github.com/BillBear/rowrivet-mcp",
+  "keywords": [
+    "supplier-prices",
+    "price-lists",
+    "procurement",
+    "erp",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "RowRivet Supplier Price Check",
+        "shortDescription": "Check supplier price changes before ERP import",
+        "longDescription": "Compare two price lists from one supplier locally by SKU. Flag changes in currency, pack size or pricing unit for review. Read-only, up to 100 rows per list. Requires Node.js 22.12 or newer. Start with the public example and keep sensitive data out of your agent unless authorised.",
+        "developerName": "RowRivet",
+        "category": "Productivity",
+        "capabilities": [
+          "Read"
+        ],
+        "websiteURL": "https://rowrivet.com/developers/?utm_source=github&utm_medium=plugin&utm_campaign=local_mcp",
+        "privacyPolicyURL": "https://rowrivet.com/data-handling/",
+        "termsOfServiceURL": "https://rowrivet.com/terms/",
+        "defaultPrompt": [
+          "Compare these two supplier lists by SKU and explain which price updates need review. Do not change any data."
+        ]
+      }
+    }
+  }
+}

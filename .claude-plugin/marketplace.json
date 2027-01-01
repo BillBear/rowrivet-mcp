@@ -1,0 +1,18 @@
+{
+  "name": "rowrivet-tools",
+  "owner": {
+    "name": "RowRivet"
+  },
+  "metadata": {
+    "description": "Compare supplier price lists by SKU. Hold pack, currency and pricing unit changes for review before ERP import."
+  },
+  "plugins": [
+    {
+      "name": "rowrivet",
+      "source": "./",
+      "description": "Compare supplier price lists by SKU. Hold pack, currency and pricing unit changes for review before ERP import.",
+      "version": "1.1.0",
+      "category": "productivity"
+    }
+  ]
+}
