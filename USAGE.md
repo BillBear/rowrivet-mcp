@@ -2,6 +2,14 @@
 
 Use the same price checks as the [interactive review](https://app.rowrivet.com/account/?update=1) in a Node.js workflow or an MCP client. This free local tool has no network calls, account, model key or access to your ERP. It never approves changes or writes to an ERP. File mode can create a local review report. Keep your original lists and review decisions before import.
 
+## After a check
+
+You can stop at the report. Review held rows against the originals. A selection only covers the named SKUs.
+
+The MCP file tools return optional user links in `nextSteps`. The JSON inspector keeps its typed result and adds a separate text block. XLSX includes a **Next steps** tab with plain text URLs. CSV and CLI JSON stay data-only. No remote relationships, callbacks, automatic navigation or transfer of prices, filenames or mappings. Agents must not open links or send feedback on your behalf without an explicit request.
+
+If you choose the browser, paste the original columns again. Approve verified rows, save the supplier file locally and reopen it on the next update. The MCP workbook cannot be used as an approved supplier file. The website can count visits, actions and voluntary feedback only with permission. An email draft is yours to review and send. Never include a price list or credentials.
+
 ## Compare Excel and CSV files with an agent
 
 Start with the two public CSVs included in the kit. In the extracted folder, run the command below with Node.js 22.12 or later. It prints a configuration without changing your client.

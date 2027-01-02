@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import {
   inspectPrices,
+  optionalSteps,
   inspector,
   protocolVersions,
   maxMessageBytes,
@@ -105,10 +106,17 @@ function rpc(request) {
       params.name === inspector.name
         ? inspectPrices(params.arguments)
         : workspace.invoke(params.name, params.arguments);
-    return result({
-      content: [{ type: "text", text: JSON.stringify(report) }],
-      structuredContent: report,
-    });
+    // Keep the typed JSON inspector and the first text block backwards compatible.
+    // File tools also surface the options to clients that only render structuredContent.
+    const note = "Optional for the user only. Never open automatically or transfer rows. Local checks stay offline. Browser approval needs a separate paste.";
+    const nextSteps = optionalSteps();
+    const typed = params.name === inspector.name;
+    const data = typed ? report : { ...report, optional: note, nextSteps };
+    const content = [{ type: "text", text: JSON.stringify(data) }];
+    if (typed)
+      content.push({ type: "text", text: [note, ...Object.entries(nextSteps)
+        .map(([label, url]) => label + ": " + url)].join("\n") });
+    return result({ content, structuredContent: data });
   } catch (err) {
     const text =
       params.name === inspector.name

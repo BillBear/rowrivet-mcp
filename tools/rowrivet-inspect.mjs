@@ -14,9 +14,20 @@ import {
   validDate,
 } from "../commerce/intake/update/input.js";
 
-export const serverInfo = { name: "rowrivet-local", version: "1.3.0" };
+export const serverInfo = { name: "rowrivet-local", version: "1.4.0" };
 export const protocolVersions = ["2025-11-25", "2025-06-18"];
 export const maxMessageBytes = 1024 * 1024;
+// A closed list of public destinations. Never interpolate tool arguments or results.
+export function optionalSteps(workbook = false) {
+  const source = workbook ? "mcpreport" : "mcpresult";
+  const base = "https://rowrivet.com/developers/?utm_source=" + source + "#";
+  return {
+    "Check a full list in the browser": base + "full-list",
+    "Save approved prices for next time": base + "reuse",
+    "Plan an ERP connection": base + "erp",
+    "Share a verdict without prices": base + "feedback",
+  };
+}
 const required = ["sku", "price", "currency", "pack", "unit"];
 const columns = [
   ...required,

@@ -241,6 +241,9 @@ test("stdio MCP requires handshake, offers one read-only operation and recovers 
   assert.equal(out[2].error.code, -32002);
   assert.deepEqual(out[3].result.tools, [inspector]);
   assert.deepEqual(out[4].result.structuredContent, inspectPrices(review));
+  assert.deepEqual(JSON.parse(out[4].result.content[0].text), inspectPrices(review));
+  assert.match(out[4].result.content[1].text, /mcpresult#reuse/);
+  assert.ok(!JSON.stringify(out[6]).includes("rowrivet.com"));
   assert.equal(out[5].error.code, -32602);
   assert.equal(out[6].result.isError, true);
   assert.equal(out[7].error.code, -32601);

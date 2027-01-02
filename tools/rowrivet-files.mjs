@@ -10,7 +10,7 @@ import {
   validDate,
   norm,
 } from "../commerce/intake/update/input.js";
-import { inspectPrices, compareFileRows } from "./rowrivet-inspect.mjs";
+import { inspectPrices, compareFileRows, optionalSteps } from "./rowrivet-inspect.mjs";
 import {
   ensure,
   SheetError,
@@ -743,7 +743,7 @@ export function folderSession(dir) {
       "." +
       format;
     const bytes =
-      format === "csv" ? csv(snapshot.rows) : workbook(snapshot.rows);
+      format === "csv" ? csv(snapshot.rows) : workbook(snapshot.rows, optionalSteps(true));
     fs.writeFileSync(path.join(root, filename), bytes, {
       flag: "wx",
       mode: 0o600,

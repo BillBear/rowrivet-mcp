@@ -72,8 +72,13 @@ test("disabled by default, explicit folder exposes read and write tools with cor
       list.result.tools.map((t) => t.annotations.readOnlyHint),
       args.length ? [true, false, true, false] : [true],
     );
-    if (args.length) assert.equal(call.result.structuredContent.counts.add, 1);
-    else assert.ok(call.error);
+    if (args.length) {
+      const report = call.result.structuredContent;
+      assert.equal(report.counts.add, 1);
+      assert.deepEqual(JSON.parse(call.result.content[0].text), report);
+      assert.deepEqual(Object.values(report.nextSteps), ["full-list", "reuse", "erp", "feedback"]
+        .map(anchor => "https://rowrivet.com/developers/?utm_source=mcpresult#" + anchor));
+    } else assert.ok(call.error);
   }
 });
 test("BOM, delimiter, quoted commas, multilingual header and exact text", (t) => {
@@ -379,6 +384,27 @@ test("no workbook text or unrequested codes in quick receipts", (t) => {
   }
 });
 
+test("only the separate XLSX guide contains fixed destinations, never the CSV", (t) => {
+  const { dir, check, save } = fixture(t);
+  const { reviewId } = check();
+  const read = (format) => fs.readFileSync(path.join(dir, save(reviewId, format).filename));
+  const book = sheets(read("xlsx"), true);
+  assert.equal(book.length, 2);
+  const cells = book.map((sheet) => {
+    const values = [];
+    sheet.walk((row) => row.forEach((c) => {
+      assert.ok(!c.formula);
+      values.push(c.text);
+    }));
+    return values;
+  });
+  assert.ok(!cells[0].join("").includes("https://"));
+  assert.ok(!/Fixture|now.csv|2\.50|001/.test(cells[1].join(" ")));
+  assert.deepEqual(cells[1].filter(x => x.startsWith("https://")),
+    ["full-list", "reuse", "erp", "feedback"].map(
+      anchor => "https://rowrivet.com/developers/?utm_source=mcpreport#" + anchor));
+  assert.equal(read("csv").includes("rowrivet.com"), false);
+});
 test("Excel filter range continues after column Z", () => {
   assert.deepEqual([1, 26, 27, 28, 52, 53, 702, 703, 16384].map(columnName), [
     "A",

@@ -339,13 +339,15 @@ export function columnName(index) {
   }
   return result;
 }
-export function workbook(rows) {
+export function workbook(rows, steps) {
   const zip = {};
   const add = (path, text) =>
     (zip[path] = Buffer.from('<?xml version="1.0" encoding="UTF-8"?>' + text));
   add(
     "[Content_Types].xml",
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      (steps ? '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' : "") +
+      '</Types>',
   );
   const relationships = (kind, target) =>
     '<Relationships xmlns="' +
@@ -356,7 +358,10 @@ export function workbook(rows) {
     kind +
     '" Target="' +
     target +
-    '"/></Relationships>';
+    '"/>' +
+    (steps && kind === "worksheet"
+      ? '<Relationship Id="rId2" Type="' + rel + '/worksheet" Target="worksheets/sheet2.xml"/>'
+      : "") + '</Relationships>';
   add("_rels/.rels", relationships("officeDocument", "xl/workbook.xml"));
   add(
     "xl/workbook.xml",
@@ -364,14 +369,15 @@ export function workbook(rows) {
       standard +
       '" xmlns:r="' +
       rel +
-      '"><sheets><sheet name="Review" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      '"><sheets><sheet name="Review" sheetId="1" r:id="rId1"/>' +
+      (steps ? '<sheet name="Next steps" sheetId="2" r:id="rId2"/>' : "") +
+      '</sheets></workbook>',
   );
   add(
     "xl/_rels/workbook.xml.rels",
     relationships("worksheet", "worksheets/sheet1.xml"),
   );
-  const body = rows
-    .map(
+  const body = (table) => table.map(
       (r, i) =>
         '<row r="' +
         (i + 1) +
@@ -392,11 +398,26 @@ export function workbook(rows) {
     '<worksheet xmlns="' +
       standard +
       '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="32" width="21" customWidth="1"/></cols><sheetData>' +
-      body +
+      body(rows) +
       '</sheetData><autoFilter ref="A1:' +
       columnName(rows[0].length) +
       rows.length +
       '"/></worksheet>',
   );
+  // Literal text only. No external relationships, remote content, formulas or
+  // tracking IDs. Review remains the first sheet and CSV remains data-only.
+  if (steps) {
+    const options = [
+      ["RowRivet  /  Next steps", "Optional · Copy a URL into your browser to continue."],
+      ["Review first", "Confirm held rows and the selected scope. This file never approves or imports prices."],
+      ["Local checks", "Up to 100 rows per list. Your prices and mappings are not carried over by these links."],
+      ...Object.entries(steps),
+      ["Your privacy", "Keep both lists private. Share just a field name and what was right or wrong."],
+    ];
+    add("xl/worksheets/sheet2.xml",
+      '<worksheet xmlns="' + standard + '"><sheetFormatPr defaultRowHeight="26"/>' +
+      '<cols><col min="1" max="1" width="43" customWidth="1"/><col min="2" max="2" width="102" customWidth="1"/></cols>' +
+      '<sheetData>' + body(options) + '</sheetData></worksheet>');
+  }
   return zipSync(zip);
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "rowrivet-local",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "display_name": "RowRivet | Supplier price checks",
   "description": "Compare supplier prices by SKU. Optionally check local Excel or CSV files and save review reports.",
   "user_config": {

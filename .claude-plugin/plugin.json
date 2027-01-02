@@ -1,6 +1,6 @@
 {
   "name": "rowrivet",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Compare Excel and CSV supplier prices locally by SKU. Flag unit changes and export reviews.",
   "author": {
     "name": "RowRivet",
