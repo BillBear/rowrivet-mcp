@@ -1,5 +1,7 @@
 # RowRivet · Excel and CSV supplier price checks for MCP
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-billbear-rowrivet-mcp-f74a030a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-billbear-rowrivet-mcp-f74a030a)
+
 A supplier changes a part from **£1,468.27 per 100** to **£15.26 each**. A spreadsheet comparing the two price cells shows a 98.96% drop. The price per piece actually **rose 3.93%**.
 
 RowRivet compares price lists by exact SKU and flags changes in currency, pack size and pricing units before an ERP import. Run it locally from an MCP client, a Node.js script or the command line. Sources stay unchanged. A dedicated folder enables local review exports. The checker cannot write to your ERP.
